@@ -16,6 +16,7 @@ import { sendWaiting } from "./push";
 import { startDueCampaigns } from "./scheduling";
 import { checkDomains, enforceHealth, syncWarmup } from "./mailboxHealth";
 import { flagProblemDomains } from "./deliverability";
+import { refreshCredits } from "./credits";
 
 const day = (offset = 0) => new Date(Date.now() - offset * 86400_000).toISOString().slice(0, 10);
 
@@ -318,6 +319,7 @@ export async function syncClient(clientId: number): Promise<{ ok: boolean; messa
       const scope = tagId ? ` tagged "${client.instantly_tag_label}"` : "";
       await run("UPDATE clients SET key_message = ?, key_checked_at = ? WHERE id = ?", `${boxes} mailboxes, ${campaigns.length} campaigns${scope}`, new Date().toISOString(), clientId);
     }],
+    ["credits", () => refreshCredits(clientId, api)], // never throws: a key without billing access just shows no balance
     ["emails", () => syncEmails(client, api)],
     ["scheduled", () => syncScheduled(client, api)],
     ["stats", () => syncStats(clientId, api)],

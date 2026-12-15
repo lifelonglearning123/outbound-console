@@ -16,6 +16,8 @@ import { detectMailDomains, GATEWAY_LABEL, uncheckedDomains, type Gateway } from
 import { heldNotYetEmailed } from "@/lib/push";
 import { setGatewayHold, takeBackHeld, testFilter } from "@/app/leads/actions";
 import { filterEvidence } from "@/lib/deliverability";
+import { creditLevel, creditsFor, verifyProblemFor } from "@/lib/credits";
+import { CreditLine } from "@/components/CreditLine";
 
 const ADVICE_TONE: Record<string, string> = { go: "text-go", wait: "text-wait", bad: "text-bad", info: "text-info", muted: "text-muted" };
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -28,7 +30,8 @@ const n = (v: number) => v.toLocaleString("en-GB");
 export default async function CampaignContactsPage({ params, searchParams }: PageProps<"/clients/[id]/campaigns/[cid]/contacts">) {
   const { id, cid } = await params;
   const clientId = Number(id);
-  await requireClientAccess(clientId); // only admins and this client's own logins
+  const user = await requireClientAccess(clientId); // only admins and this client's own logins
+  const isAdmin = user.role === "admin";
   const c = await getCampaign(Number(cid));
   if (!c || c.client_id !== clientId) notFound();
   // Run from Nexus: people arrive from Nexus, and Nexus writes and approves their emails.
@@ -42,6 +45,7 @@ export default async function CampaignContactsPage({ params, searchParams }: Pag
   const unchecked = await uncheckedCount(c.id);
   const report = await verificationReport(clientId, c.id);
   const verifyError = await getSetting(`verify_error_${clientId}`, "");
+  const credits = isAdmin ? await creditsFor(clientId) : null; // the balance is for admins only
   if (report.checking > 0) after(runVerifier); // keep the job going while someone is watching
   if (report.portal.queued > 0) after(runVerificationActions);
   const lists = report.checked
@@ -94,10 +98,9 @@ export default async function CampaignContactsPage({ params, searchParams }: Pag
           </ol>
           )}
           </details>
-          {verifyError && report.checking > 0 && <p className="text-sm text-bad">{verifyError}</p>}
-          {report.credits && (
-            <p className="text-xs text-muted">Check credits left: <span className="num">{Number(report.credits).toLocaleString("en-GB")}</span> (a quarter of a credit per contact)</p>
-          )}
+          {verifyError && report.checking > 0 && <p className="text-sm text-bad">{verifyProblemFor(verifyError, isAdmin)}</p>}
+          {/* At 0 the alert at the top of the page says so; this line is the balance and the "running low" nudge. */}
+          {credits && creditLevel(credits) !== "out" && <CreditLine credits={credits} />}
           {unchecked > 0 && (
             <form action={verifyLeads.bind(null, c.id)} className="flex flex-col gap-1">
               <SubmitButton pendingLabel="Starting…">Check {n(unchecked)} added before checks were automatic</SubmitButton>

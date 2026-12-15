@@ -4,6 +4,7 @@ import type { Client } from "./clients";
 import { mailboxHealth, type MailboxHealth } from "./mailboxHealth";
 import { GATEWAY_LABEL, type Gateway } from "./mailhost";
 import { filterEvidence } from "./deliverability";
+import { BILLING_URL, creditLevel, creditsFor, verifyProblemFor } from "./credits";
 
 /**
  * What needs a person in a client's workspace, from one list so nothing is said twice: problems (something is broken)
@@ -46,7 +47,19 @@ export async function clientAttention(client: Client, isAdmin: boolean, boxes?: 
     items.push({ kind: "problem", tone: "bad", priority: 100, text: `Sending platform connection problem: ${client.key_message ?? "the API key was refused"}.`, href: `${base}/settings`, link: "Fix in Settings" });
   }
   const verifyError = await getSetting(`verify_error_${client.id}`, "");
-  if (verifyError) items.push({ kind: "problem", tone: "wait", priority: 90, text: verifyError });
+  // Admins: no credits left means the next import sits unchecked, so say so before anyone is waiting.
+  const outOfCredits = isAdmin && creditLevel(await creditsFor(client.id)) === "out";
+  if (outOfCredits) {
+    items.push({
+      kind: "problem", tone: "bad", priority: 95,
+      text: "No check credits left, so new contacts can't be checked.",
+      href: BILLING_URL, link: "Buy credits",
+    });
+  }
+  // The same cause said once: the credits item above already covers a check stopped for lack of credits.
+  if (verifyError && !(outOfCredits && /credit/i.test(verifyError))) {
+    items.push({ kind: "problem", tone: "wait", priority: 90, text: verifyProblemFor(verifyError, isAdmin) });
+  }
 
   // Active campaigns with no mailbox left that can send.
   const working = new Set(mailboxes.filter((m) => m.state.key === "sending" || m.state.key === "easing").map((m) => m.email));

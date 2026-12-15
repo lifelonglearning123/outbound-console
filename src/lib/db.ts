@@ -21,10 +21,18 @@ declare global {
   var __outbound_schema: Promise<void> | undefined;
 }
 
+/**
+ * pg already treats sslmode=require/prefer/verify-ca as verify-full, but warns about it on every cold start (shown as a
+ * red error line in the server logs). Saying verify-full outright keeps the same, strictest, behaviour without the noise.
+ */
+export function strictSsl(url: string): string {
+  return url.replace(/([?&]sslmode=)(?:require|prefer|verify-ca)\b/i, "$1verify-full");
+}
+
 function pool(): pg.Pool {
   if (!globalThis.__outbound_pool) {
     if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
-    globalThis.__outbound_pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5, idleTimeoutMillis: 10_000 });
+    globalThis.__outbound_pool = new pg.Pool({ connectionString: strictSsl(process.env.DATABASE_URL), max: 5, idleTimeoutMillis: 10_000 });
   }
   return globalThis.__outbound_pool;
 }

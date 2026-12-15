@@ -315,11 +315,21 @@ export type EmailVerification = {
   credits_used?: number | null;
 };
 
+/** GET /workspace-billing/plan-details. `subscriptions.credits` is the credit plan; address checks spend these credits. */
+export type PlanDetails = {
+  organization_id?: string | null;
+  subscriptions?: {
+    credits?: { plan_name?: string | null; total_credits?: number | null; available_credits?: number | null } | null;
+  } | null;
+};
+
 // ---------- Client ----------
 
 export function instantly(key: string) {
   return {
     workspace: () => call<Workspace>(key, "GET", "/workspaces/current"),
+    /** The workspace's plans, including the credit balance. Read-only and free. */
+    planDetails: () => call<PlanDetails>(key, "GET", "/workspace-billing/plan-details"),
 
     /** All campaigns, or only those carrying `tagId` (shared-workspace mode). */
     campaigns: (tagId?: string | null) =>

@@ -9,6 +9,8 @@ import { Funnel } from "@/components/Funnel";
 import { SendTimeline } from "@/components/SendTimeline";
 import { sendNotice } from "@/lib/sendNotice";
 import { SyncButton } from "@/components/SyncButton";
+import { CreditLine } from "@/components/CreditLine";
+import { BILLING_URL, checksLeft, creditLevel, creditsFor, type Credits } from "@/lib/credits";
 
 type ClientRow = {
   id: number; name: string; key_status: string | null; key_message: string | null;
@@ -59,7 +61,26 @@ export default async function OverviewPage() {
     );
   }
 
+  // The sending platform's credit balance, once per workspace (clients can share one). Admins only: this page is.
+  const workspaces = new Map<string, { names: string[]; credits: Credits }>();
+  for (const c of clients) {
+    const cr = await creditsFor(c.id);
+    if (!cr) continue;
+    const key = cr.workspace ?? c.instantly_workspace_id ?? `client-${c.id}`;
+    const w = workspaces.get(key);
+    if (w) w.names.push(c.name);
+    else workspaces.set(key, { names: [c.name], credits: cr });
+  }
+  const balances = [...workspaces.values()].map((w) => ({ ...w, level: creditLevel(w.credits), who: workspaces.size > 1 ? `${w.names.join(" and ")}: ` : "" }));
+
   const items = [
+    ...balances.flatMap((b) =>
+      b.level === "out"
+        ? [{ href: BILLING_URL, tone: "bad", text: `${b.who}No check credits left, so new contacts can't be checked. Buy credits` }]
+        : b.level === "low"
+          ? [{ href: BILLING_URL, tone: "wait", text: `${b.who}Only ${b.credits.available!.toLocaleString("en-GB")} check credits left (about ${checksLeft(b.credits).toLocaleString("en-GB")} checks). Buy more` }]
+          : [],
+    ),
     attention.review > 0 && { href: "/approvals", tone: "wait", text: `${attention.review} leads waiting for email approval` },
     attention.approved > 0 && { href: "/approvals", tone: "go", text: `${attention.approved} approved leads not yet sent to the sending platform` },
     attention.replies > 0 && { href: "/inbox", tone: "wait", text: `${attention.replies} unread replies need a look` },
@@ -84,6 +105,9 @@ export default async function OverviewPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
           <p className="text-sm text-muted">All clients, last 30 days.</p>
+          {balances.filter((b) => b.level === "ok" || b.level === "unknown").map((b, i) => (
+            <CreditLine key={i} credits={b.credits} />
+          ))}
         </div>
         <SyncButton lastSync={ago(await getSetting("last_sync_all", "") || null)} />
       </header>

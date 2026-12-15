@@ -212,7 +212,11 @@ Response is an **array** of:
 **GET `/api/v2/email-verification/{email}`** — scope `email_verifications:read`. Poll this when the POST answered `pending`.
 Both return: `email`, `verification_status` (`pending` | `verified` | `invalid`), `catch_all` (`true` | `false` | `"pending"`),
 `credits` (left after this check), `credits_used`, and `status` (`success` | `error`; the docs say not to read the outcome from it).
-There is no bulk endpoint. Rate limit is the workspace-wide 100/s, 6,000/min. One lead verification costs 0.25 Instantly credits (third-party figure; check billing).
+There is no bulk endpoint. Rate limit is the workspace-wide 100/s, 6,000/min. One lead verification costs 0.25 Instantly credits (the docs' bulk-list endpoint says "Each verification uses 0.25 credit").
+
+**GET `/api/v2/workspace-billing/plan-details`** — scope `workspace_billing:read`. The live credit balance:
+`subscriptions.credits.available_credits` (and `total_credits`, `plan_name`, `current_period_end`); also `organization_id`,
+`subscriptions.outreach` (plan, lead limit). Read on each sync by `lib/credits.ts`; `credits` above is only updated when a check runs.
 
 ## 4. Leads
 

@@ -44,7 +44,6 @@ export type VerificationReport = {
   campaigns: { id: number; name: string; verified: number; catch_all: number; invalid: number; unchecked: number }[];
   catchAllDomains: { domain: string; n: number }[];
   portal: { connected: boolean; queued: number; error: string | null; groups: Record<Outcome, GroupStatus> };
-  credits: string | null;
   summary: { text: string; at: string } | null;
   summaryError: string | null;
 };
@@ -123,7 +122,6 @@ export async function verificationReport(clientId: number, campaignId: number | 
       error: (await getSetting(`verify_actions_error_${clientId}`, "")) || null,
       groups: { verified: group("verified"), catch_all: group("catch_all"), invalid: group("invalid") },
     },
-    credits: (await getSetting(`verify_credits_${clientId}`, "")) || null,
     summary,
     summaryError: (await getSetting(`verify_summary_error_${key}`, "")) || null,
   };
