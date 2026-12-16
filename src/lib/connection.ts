@@ -16,12 +16,15 @@ export function campaignState(status: number): string {
 /** "col NOT IN (...)" that is true for every row when the list is empty (plain NOT IN (NULL) matches nothing). */
 const notIn = (col: string, n: number) => (n ? `${col} NOT IN (${Array.from({ length: n }, () => "?").join(",")})` : "TRUE");
 
-/** Store the client's mailboxes and drop any it no longer owns (e.g. untagged in shared-workspace mode). */
+/**
+ * Store the client's mailboxes and drop any it no longer has (cancelled, deleted, or untagged in shared-workspace mode).
+ * A mailbox's daily history stays: it is what the client's campaigns sent, and bounce rates and reports are built on it.
+ * Only history for a mailbox that now belongs to another client goes (see pruneForeignEmails).
+ */
 export async function upsertMailboxes(clientId: number, accounts: Account[]) {
   const now = new Date().toISOString();
   const emails = accounts.map((a) => a.email);
   await run(`DELETE FROM mailboxes WHERE client_id = ? AND ${notIn("email", emails.length)}`, clientId, ...emails);
-  await run(`DELETE FROM mailbox_daily WHERE client_id = ? AND ${notIn("email", emails.length)}`, clientId, ...emails);
   for (const a of accounts) {
     const sm = a.status_message;
     const message = a.status < 0 && sm ? sm.e_message || sm.response || sm.code || null : null;
@@ -89,12 +92,21 @@ export async function upsertCampaigns(clientId: number, campaigns: Campaign[]) {
   }
 }
 
-/** Shared mode: drop emails sent or received by mailboxes this client doesn't own. */
+/**
+ * Shared mode: drop emails and daily figures for mailboxes that now belong to another client, so one client never sees
+ * another's. A mailbox that is simply gone (cancelled or deleted in the sending platform) keeps its history: its sent
+ * emails and replies are still this client's record.
+ */
 export async function pruneForeignEmails(clientId: number) {
-  await run(
-    "DELETE FROM emails WHERE client_id = ? AND account_email NOT IN (SELECT email FROM mailboxes WHERE client_id = ?)",
-    clientId, clientId,
-  );
+  for (const table of ["emails", "mailbox_daily"]) {
+    const col = table === "emails" ? "account_email" : "email";
+    await run(
+      `DELETE FROM ${table} WHERE client_id = ?
+         AND ${col} IN (SELECT email FROM mailboxes WHERE client_id <> ?)
+         AND ${col} NOT IN (SELECT email FROM mailboxes WHERE client_id = ?)`,
+      clientId, clientId, clientId,
+    );
+  }
 }
 
 /** Validate a client's Instantly key and pull its workspace, mailboxes and campaigns. */
