@@ -33,7 +33,8 @@ export default async function ClientMailboxesPage({ params }: PageProps<"/client
   const rules = await healthRules();
   const boxes = await mailboxHealth(clientId, { rules });
   const checks = await domainChecks([...new Set(boxes.map((b) => b.domain))]);
-  const todos = (await clientAttention(client, user.role === "admin", boxes)).filter((a) => a.action || a.href?.includes("/mailboxes"));
+  // Problems already show at the top of every client page (WorkspaceAlerts); this list is the mailbox to-dos.
+  const todos = (await clientAttention(client, user.role === "admin", boxes)).filter((a) => a.kind === "todo" && (a.action || a.href?.includes("/mailboxes")));
   const now = nowMs();
   const range = { from: isoDay(now - 29 * DAY_MS), to: isoDay(now) };
   const scope = { clientId, campaignId: null };

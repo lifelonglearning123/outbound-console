@@ -116,7 +116,22 @@ export async function clientAttention(client: Client, isAdmin: boolean, boxes?: 
     }
   }
 
-  for (const m of mailboxes.filter((x) => x.state.key === "error")) {
+  // Mailboxes the sending platform cancelled ("Order has been cancelled"): settled, not something to fix, so one quiet
+  // line rather than a red row each. Other connection errors still get a row each, since each needs its own fix.
+  const errored = mailboxes.filter((x) => x.state.key === "error");
+  const cancelled = errored.filter((m) => /cancel/i.test(m.error ?? ""));
+  if (cancelled.length) {
+    const one = cancelled.length === 1;
+    const domains = [...new Set(cancelled.map((m) => m.domain))].join(", ");
+    items.push({
+      kind: "problem", tone: "info", priority: 50,
+      text: isAdmin
+        ? `${plural(cancelled.length, "cancelled mailbox", "cancelled mailboxes")} (${domains}) no longer ${one ? "sends" : "send"}. ${one ? "It drops" : "They drop"} off once the sending platform removes ${one ? "it" : "them"}.`
+        : `${plural(cancelled.length, "cancelled mailbox", "cancelled mailboxes")} no longer ${one ? "sends" : "send"}. Your account manager has the details.`,
+      href: mailboxPage, link: "Mailboxes",
+    });
+  }
+  for (const m of errored.filter((x) => !cancelled.includes(x))) {
     items.push({ kind: "problem", tone: "bad", priority: 85, text: `${m.email}: ${m.state.label.toLowerCase()}. ${m.detail ?? ""}`, href: mailboxPage, link: "Mailboxes" });
   }
 
@@ -139,7 +154,7 @@ export async function clientAttention(client: Client, isAdmin: boolean, boxes?: 
       ...(isAdmin ? { href: "https://app.instantly.ai/app/accounts", link: "Open the sending platform" } : {}),
     });
   }
-  for (const m of mailboxes.filter((x) => x.warmup.spamRising || x.warmup.falling)) {
+  for (const m of mailboxes.filter((x) => (x.warmup.spamRising || x.warmup.falling) && x.state.key !== "error")) {
     const share = m.warmup.sent7 ? Math.round((m.warmup.spam7 / m.warmup.sent7) * 100) : 0;
     items.push({
       kind: "todo", tone: "wait", priority: 60,
