@@ -196,7 +196,7 @@ export function CampaignForm(p: Props) {
                       </p>
                     </div>
                   )}
-                  <EmailEditor name={`step_${i + 1}_body`} initial={s.body ?? ""} />
+                  <EmailEditor name={`step_${i + 1}_body`} initial={s.body ?? ""} subject={s.subject} first={i === 0} />
                   <input type="hidden" name={`step_${i + 1}_instructions`} value={s.instructions || "Client's own email"} />
                 </>
               ) : (

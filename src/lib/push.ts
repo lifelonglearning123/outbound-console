@@ -317,6 +317,50 @@ export async function probeFilter(campaignId: number, gateway: Gateway, n = 10):
   return pushApproved(campaignId, { probeIds: ids });
 }
 
+/**
+ * Take contacts at the client's problem companies back out of Instantly before it emails them, in every campaign.
+ * A company lands on that list when two of its addresses bounce, usually after its other contacts were handed over.
+ * Each contact is checked with Instantly first (anyone already emailed stays), removed there, and goes back to approved
+ * and held, so they are sent if the company is taken off the list.
+ */
+export async function pullBackProblemCompanies(clientId: number): Promise<number> {
+  const leads = await all<{ id: number; instantly_lead_id: string; domain: string; campaign: string }>(
+    `SELECT l.id, l.instantly_lead_id, split_part(l.email, '@', 2) domain, c.name campaign
+     FROM leads l JOIN campaigns c ON c.id = l.campaign_id
+     WHERE l.client_id = ? AND c.managed = 1 AND c.source <> 'nexus' AND l.stage = 'pushed' AND l.instantly_lead_id IS NOT NULL
+       AND l.last_sent_at IS NULL AND COALESCE(l.instantly_status, 1) = 1 AND ${AT_PROBLEM_DOMAIN("l")}
+     ORDER BY l.id`,
+    clientId,
+  );
+  if (!leads.length) return 0;
+  const client = await requireClient(clientId);
+  const api = instantly(client.instantly_api_key!);
+  const pulled: typeof leads = [];
+  for (let i = 0; i < leads.length; i += 5) {
+    await Promise.all(leads.slice(i, i + 5).map(async (l) => {
+      const live = await api.getLead(l.instantly_lead_id);
+      if (live.timestamp_last_contact || live.status !== 1) return; // already emailed or finished: the next sync records it
+      await api.deleteLead(l.instantly_lead_id);
+      const r = await run(
+        `UPDATE leads SET stage = 'approved', pushed_at = NULL, instantly_lead_id = NULL, instantly_status = NULL, stage_message = ?
+         WHERE id = ? AND stage = 'pushed'`,
+        "Held back: their company is on the problem companies list (see Mailboxes). Taken back out of the sending platform before it was sent. Sent if it's taken off the list.",
+        l.id,
+      );
+      if (r.changes) pulled.push(l);
+    }));
+  }
+  if (pulled.length) {
+    const domains = [...new Set(pulled.map((l) => l.domain))].join(", ");
+    await logActivity(
+      clientId, "push",
+      `Took ${pulled.length} ${pulled.length === 1 ? "contact" : "contacts"} at ${domains} back before ${pulled.length === 1 ? "it was" : "they were"} emailed: ` +
+        `${domains.includes(",") ? "these companies are" : "this company is"} on the problem companies list.`,
+    );
+  }
+  return pulled.length;
+}
+
 /** SQL with one `?` (a text[] of gateways): leads already in Instantly, behind one of them, not emailed yet (as far as the last sync knows). */
 const HELD_NOT_YET_EMAILED = `l.stage = 'pushed' AND l.instantly_lead_id IS NOT NULL AND l.last_sent_at IS NULL
   AND COALESCE(l.instantly_status, 1) = 1 AND ${BEHIND_HELD("l")}`;

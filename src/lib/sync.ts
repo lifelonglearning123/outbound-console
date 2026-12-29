@@ -12,7 +12,7 @@ import { queueBouncedTags, runPortalDeletions, runPortalTagging } from "./portal
 import { syncMeetings } from "./meetings";
 import { fillJobTitles, linkPendingLeads, logEmailsToGhl, noteCampaignsInGhl, pullTaggedContacts } from "./ghlsync";
 import { detectMailDomains, reclassifyMailDomains } from "./mailhost";
-import { sendWaiting } from "./push";
+import { pullBackProblemCompanies, sendWaiting } from "./push";
 import { startDueCampaigns } from "./scheduling";
 import { checkDomains, enforceHealth, syncWarmup } from "./mailboxHealth";
 import { flagProblemDomains } from "./deliverability";
@@ -329,7 +329,10 @@ export async function syncClient(clientId: number): Promise<{ ok: boolean; messa
     // Rest mailboxes that break the health rules, put recovered ones back, move easing-in limits along.
     ["health", () => enforceHealth(clientId, api)],
     ["sending domains", () => checkDomains(clientId, { api })],
-    ["problem companies", () => flagProblemDomains(clientId)],
+    ["problem companies", async () => {
+      await flagProblemDomains(clientId);
+      await pullBackProblemCompanies(clientId); // their contacts already with the sender, not yet emailed
+    }],
     ["replies", () => triageNewReplies(clientId)],
     ["meetings", () => syncMeetings(client)],
     // GHL is the source of truth for contacts: link new leads, pull newly tagged contacts, log emails.

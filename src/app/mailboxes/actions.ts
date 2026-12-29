@@ -2,6 +2,8 @@
 
 import { requireAdmin, requireClientAccess } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { pullBackProblemCompanies } from "@/lib/push";
 import { get, run, logActivity, setSetting } from "@/lib/db";
 import { requireClient } from "@/lib/clients";
 import { instantly } from "@/lib/instantly";
@@ -92,6 +94,7 @@ export async function checkDnsNow(clientId: number) {
 export async function addProblemCompany(clientId: number, form: FormData) {
   await requireClientAccess(clientId);
   await addProblemDomain(clientId, String(form.get("domain") ?? ""), String(form.get("reason") ?? ""));
+  after(() => pullBackProblemCompanies(clientId).then(() => undefined)); // its contacts already with the sender come back
   done();
 }
 

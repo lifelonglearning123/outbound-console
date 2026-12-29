@@ -378,6 +378,8 @@ export async function setGatewayHold(campaignId: number, gateway: Gateway, hold:
     // Resumed: held contacts are still 'approved', so hand them to the sender after the response.
     after(() => pushApproved(campaignId));
   }
+  // Held: the ones already with the sender and not yet emailed come back too, without a second click.
+  if (hold && c.instantly_campaign_id) after(() => pullBackHeld(campaignId).then(() => undefined));
   revalidatePath("/", "layout");
 }
 
