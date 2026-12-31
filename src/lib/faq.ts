@@ -18,7 +18,7 @@ export const FAQ: FaqSection[] = [
         id: "bounced",
         question: "Will the console automatically suppress contacts who bounced?",
         answer: [
-          "Yes, across all of the client's campaigns, not only the one where it happened. The console checks when contacts are added and again just before sending, and it hears about a new bounce within about 30 minutes.",
+          "Yes, across all of the client's campaigns, not only the one where it happened. The console checks when contacts are added and again just before sending, and it hears about a new bounce within about an hour.",
           "The same goes for anyone who replied (an out-of-office doesn't count), unsubscribed, or has an invalid address. Bounces, replies and unsubscribes in campaigns run outside the console count too.",
           "There's one exception, on purpose: an address that passed the check, at a company behind a mail filter such as Mimecast. The address exists and the filter refused the email, so that person can join a new campaign. New campaigns hold Mimecast back by default, so they aren't emailed unless you resume that filter under Mail filters on the Contacts tab.",
           "Bounced contacts are also tagged “email bounced” in the Nexus Portal. To delete them there, open a campaign's Contacts tab or the client's Stats page, set Status to Bounced, and use the delete panel. It leaves out checked addresses a mail filter refused, and anyone who replied or booked a meeting. The console keeps its own record, so deleted contacts stay suppressed.",
@@ -116,7 +116,7 @@ export const FAQ: FaqSection[] = [
         question: "I pressed Start sending. When do the emails actually go, and how do I know they went?",
         answer: [
           "Emails only go out on the campaign's sending days, between its From and To hours, up to its daily cap. Start outside those hours and the first ones wait until they next open. The line under the campaign's name always says which: “Sending now”, “First emails go out today from 08:30”, or “Today's emails are sent. Next ones go out tomorrow from 08:30”.",
-          "The same line shows how many went today, when the last one went and from which mailbox. The console checks every 30 minutes, so an email can take up to half an hour to show.",
+          "The same line shows how many went today, when the last one went and from which mailbox. The console checks every hour, so an email can take up to an hour to show.",
           "For one person, open the Contacts tab: the Emailed column shows when their email went and which mailbox sent it.",
         ],
       },
@@ -134,7 +134,7 @@ export const FAQ: FaqSection[] = [
         question: "Can I schedule a campaign to start later?",
         answer: [
           "Yes. Press Pick a start day at the top of a campaign that hasn't started, then choose one of the suggested days or any date. You pick a day, not a time: sending begins when that day's sending hours open. You can change it, cancel it or start now at any time before then. To start today, use Start sending.",
-          "It can begin up to 30 minutes after the hours open. A campaign isn't sent all at once: emails go out over the following days, within its daily limit and sending hours. A day that isn't one of its sending days means the first emails wait for the next one.",
+          "It can begin up to an hour after the hours open. A campaign isn't sent all at once: emails go out over the following days, within its daily limit and sending hours. A day that isn't one of its sending days means the first emails wait for the next one.",
           "Approved contacts wait in the console and are checked again as they go, so anyone who has since replied, bounced or unsubscribed stays out. Contacts approved after it starts can still be sent.",
           "If it has no approved contacts or no mailbox that can send at that time, it doesn't start and nothing is sent. The campaign page says why, so you can pick a new time. If its mailboxes are only resting, it waits for one to come back instead.",
         ],

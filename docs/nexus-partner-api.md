@@ -111,6 +111,10 @@ Where each person stands. 500 a page.
 | `unconfirmed` | the domain accepts every address, so it couldn't be confirmed (sendable) |
 | `ok` | verified |
 
+Nexus reads this at every run while an address is being checked, and otherwise once an hour, at five past. The
+console's own sync runs on the hour and its database stays awake for about five minutes after, so the two share one
+wake-up of the database instead of each causing their own. Keep the sync at minute 0, or move both together.
+
 `reason` says it in words. `lastReply` is the newest reply the console has stored (`{ at, subject, text }`), from
 its regular sync; Nexus normally learns of replies from the webhook first.
 

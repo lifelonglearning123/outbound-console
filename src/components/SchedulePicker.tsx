@@ -70,7 +70,7 @@ export function StartTimeForm({ action, hours, now, value, submit }: { action: (
         ) : (
           <>
             <span className="font-medium">Starts {dayLabel(date)}</span>
-            <span className="text-muted">, as its sending hours open at {hours.from} {zone} time. It can begin up to 30 minutes after that.</span>
+            <span className="text-muted">, as its sending hours open at {hours.from} {zone} time. It can begin up to an hour after that.</span>
           </>
         )}
       </p>

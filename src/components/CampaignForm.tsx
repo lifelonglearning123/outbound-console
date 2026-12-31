@@ -291,7 +291,7 @@ export function CampaignForm(p: Props) {
           <div>
             <h2 className="font-semibold">Contacts from Nexus Portal</h2>
             <p className="text-sm text-muted">
-              Link this campaign to a Nexus Portal tag. Every 30 minutes (or when you click Sync now), contacts who have the tag (and aren&apos;t on Do-Not-Disturb) join the
+              Link this campaign to a Nexus Portal tag. Every hour (or when you click Sync now), contacts who have the tag (and aren&apos;t on Do-Not-Disturb) join the
               campaign, their emails are prepared, and they wait on the Approve tab.
             </p>
           </div>

@@ -34,7 +34,7 @@ export function ScheduleBanner({ c, approved, needApproving, handedOver }: { c: 
         <p className="mt-0.5 text-muted">
           {first.getTime() !== at.getTime()
             ? `That's not one of its sending days, so the first emails go ${startLabel(first, tz)}, ${zoneLabel(tz)} time. `
-            : `Sending begins as its hours open, ${c.schedule.from} ${zoneLabel(tz)} time, and can take up to 30 minutes after that. `}
+            : `Sending begins as its hours open, ${c.schedule.from} ${zoneLabel(tz)} time, and can take up to an hour after that. `}
           {ready > 0 ? `${n(ready)} approved ${ready === 1 ? "contact is" : "contacts are"} ready to go.` : "No contacts are approved yet, so it won't start unless some are by then."}
           {needApproving > 0 && ` ${n(needApproving)} more still ${needApproving === 1 ? "needs" : "need"} approving; anyone not approved in time can go after it starts.`}
         </p>
