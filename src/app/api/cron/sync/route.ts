@@ -1,8 +1,9 @@
 import { syncAll } from "@/lib/sync";
 
-// Vercel Cron calls this once an hour, on the hour (vercel.json), which keeps Neon on its free plan: every run wakes the database for
-// about five minutes afterwards. Nexus reads its campaigns' leads at five past for the same reason, so keep this at minute 0
-// (docs/nexus-partner-api.md). It syncs every client with Instantly and GHL,
+// Vercel Cron calls this once an hour, at two minutes past (vercel.json), which keeps Neon on its free plan: the database stays awake
+// for about five minutes after its last query, and that awake time is what the plan meters. Nexus reads its campaigns' leads at five
+// past, just after this has finished and while the database is still up, so keep the two together (docs/nexus-partner-api.md).
+// It syncs every client with Instantly and GHL,
 // then writes any queued emails. Protected by CRON_SECRET, which Vercel sends as a bearer token.
 export const maxDuration = 800;
 

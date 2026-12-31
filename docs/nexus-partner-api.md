@@ -111,9 +111,12 @@ Where each person stands. 500 a page.
 | `unconfirmed` | the domain accepts every address, so it couldn't be confirmed (sendable) |
 | `ok` | verified |
 
-Nexus reads this at every run while an address is being checked, and otherwise once an hour, at five past. The
-console's own sync runs on the hour and its database stays awake for about five minutes after, so the two share one
-wake-up of the database instead of each causing their own. Keep the sync at minute 0, or move both together.
+Nexus reads this at every run while an address is being checked, and otherwise once an hour, at five past (its
+worker fires at 20 seconds past each fifth minute). The console's own sync starts at two minutes past and, with two
+clients, takes about 80 seconds, so Nexus reads what the sync has just brought in while the database is still awake:
+one wake-up an hour instead of one each. The database sleeps five minutes after its last query, so the closer the
+read follows the sync, the less it costs. If the sync grows past about three minutes, Nexus reads before it has
+finished and sees the rest an hour later; move the sync earlier, or both together.
 
 `reason` says it in words. `lastReply` is the newest reply the console has stored (`{ at, subject, text }`), from
 its regular sync; Nexus normally learns of replies from the webhook first.
