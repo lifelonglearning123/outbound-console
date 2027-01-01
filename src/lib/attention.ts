@@ -92,6 +92,19 @@ export async function clientAttention(client: Client, isAdmin: boolean, boxes?: 
     });
   }
 
+  // Stopped by the sending platform itself: it stays stopped until someone resumes it.
+  const stopped = await all<{ id: number; name: string }>(
+    `SELECT id, name FROM campaigns WHERE client_id = ? AND status = 'error' AND instantly_campaign_id IS NOT NULL
+       AND waiting_mailbox_at IS NULL AND archived_at IS NULL`, client.id,
+  );
+  for (const c of stopped) {
+    items.push({
+      kind: "problem", tone: "bad", priority: 95,
+      text: `"${c.name}" was stopped by the sending platform. Nothing goes out until it is resumed.`,
+      href: `${base}/campaigns/${c.id}`, link: "See why",
+    });
+  }
+
   // Scheduled starts: one that didn't happen, and one due within a day that wouldn't happen as things stand.
   const scheduled = await all<{ id: number; name: string; accounts: string; start_at: string | null; start_problem: string | null; ready: number }>(
     `SELECT c.id, c.name, c.accounts, c.start_at, c.start_problem,

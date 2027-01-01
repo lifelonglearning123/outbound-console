@@ -25,6 +25,18 @@ const BY_CODE: Record<string, SendNotice> = {
   },
 };
 
+/**
+ * Why the sending platform stopped a campaign by itself, from its status code (-1 mailboxes unusable, -2 bounce
+ * protection, -99 suspended). A campaign stopped like this stays stopped until someone resumes it, even after its
+ * mailboxes are fine again.
+ */
+export function stoppedReason(instantlyStatus: number | null | undefined): string {
+  if (instantlyStatus === -1) return "It could not use any of this campaign's mailboxes at the time.";
+  if (instantlyStatus === -2) return "Too many of its emails bounced.";
+  if (instantlyStatus === -99) return "One of its mailboxes was suspended.";
+  return "";
+}
+
 export function sendNotice(code: string | null | undefined, message?: string | null): SendNotice | null {
   if (code) {
     if (FINE.has(code)) return null;

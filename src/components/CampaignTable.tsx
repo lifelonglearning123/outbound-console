@@ -112,6 +112,7 @@ export function CampaignTable({ clientId, campaigns }: { clientId: number; campa
                       <Link href={`${href}${c.status === "draft" ? "/contacts" : ""}`} className="font-medium hover:underline">{c.name}</Link>
                       {!c.managed && <span className="ml-2 text-xs text-muted" title="Set up outside the console, so its email isn't approved here">external</span>}
                       {c.status === "active" && notice(c.not_sending) && <div className="text-xs text-wait">{notice(c.not_sending)}</div>}
+                      {c.status === "error" && !waiting && <div className="text-xs text-bad">Stopped by the sending platform</div>}
                       {scheduled && <div className="text-xs text-info">Starts {startsAt(c)}</div>}
                       {c.status === "draft" && c.start_problem && <div className="text-xs text-bad">Didn&apos;t start as scheduled</div>}
                     </td>
@@ -128,7 +129,7 @@ export function CampaignTable({ clientId, campaigns }: { clientId: number; campa
                         {canArchive && (
                           <form action={archive.bind(null, c.id)}><SubmitButton className="btn-quiet" pendingLabel="Archiving…">Archive</SubmitButton></form>
                         )}
-                        {waiting ? (
+                        {waiting || (c.status === "error" && c.instantly_campaign_id) ? (
                           <Link href={href} className="btn">See why</Link>
                         ) : c.instantly_campaign_id && (c.status === "active" ? (
                           <PauseButton unsent={Number(c.unsent ?? 0)} keep={pauseCampaign.bind(null, c.id)} release={pauseAndRelease.bind(null, c.id)} />

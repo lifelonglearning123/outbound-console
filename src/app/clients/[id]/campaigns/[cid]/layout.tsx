@@ -6,6 +6,7 @@ import { getClient } from "@/lib/clients";
 import { approvedBreakdown } from "@/lib/push";
 import { campaignProgress } from "@/lib/progress";
 import { sendingLine } from "@/lib/sendingLine";
+import { stoppedReason } from "@/lib/sendNotice";
 import { dontWait, pauseAndRelease, pauseCampaign, restore, resumeCampaign, sendAnyway } from "@/app/campaigns/actions";
 import { PauseButton } from "@/components/PauseButton";
 import { unsentCount } from "@/lib/takeOut";
@@ -45,6 +46,11 @@ export default async function CampaignLayout({ children, params }: LayoutProps<"
   // Started, but every mailbox it sends from is resting: it starts by itself when one is back, unless someone sends anyway.
   const waiting = !!c.waiting_mailbox_at && c.status !== "active" && !c.archived_at;
   const restingBoxes = waiting ? (await formMailboxes(clientId)).filter((m) => m.resting && c.accounts.includes(m.email)) : [];
+  // Stopped by the sending platform itself. It stays stopped until someone resumes it, so say why and how many of its
+  // mailboxes can send now.
+  const stopped = c.status === "error" && !waiting && !c.archived_at && !!c.instantly_campaign_id;
+  const stoppedBoxes = stopped ? (await formMailboxes(clientId)).filter((m) => c.accounts.includes(m.email)) : [];
+  const stoppedOk = stoppedBoxes.filter((m) => m.healthy).length;
   const sendLine = c.status === "active" ? await sendingLine(c) : null;
   const unsent = c.status === "active" ? await unsentCount(c.id) : 0;
 
@@ -112,8 +118,12 @@ export default async function CampaignLayout({ children, params }: LayoutProps<"
             <ScheduleButton c={c} />
             <NextStep href={base} id={c.id} contacts={p.contacts} ready={split.approved + p.sending} toApprove={p.ready + p.unconfirmed} />
           </div>
-        ) : c.status === "paused" || c.status === "draft" ? (
-          <form action={resumeCampaign.bind(null, c.id)}><SubmitButton className="btn-go" pendingLabel="Starting… a big list takes a few minutes">{c.status === "draft" ? "Start sending" : "Resume sending"}</SubmitButton></form>
+        ) : c.status === "paused" || c.status === "draft" || c.status === "error" ? (
+          <form action={resumeCampaign.bind(null, c.id)}>
+            <SubmitButton className="btn-go" pendingLabel={c.status === "draft" ? "Starting… a big list takes a few minutes" : "Resuming…"}>
+              {c.status === "draft" ? "Start sending" : "Resume sending"}
+            </SubmitButton>
+          </form>
         ) : null)}
       </header>
       <div className="sticky top-12 z-20 bg-paper md:static md:z-auto md:bg-transparent">
@@ -150,6 +160,24 @@ export default async function CampaignLayout({ children, params }: LayoutProps<"
           {!sendLine.notice.mailboxes && !sendLine.notice.email && sendLine.notice.tone === "info" && (
             <Link href={`${base}/contacts`} className="text-xs underline">Add contacts</Link>
           )}
+        </div>
+      )}
+      {stopped && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-bad/40 bg-bad-soft/40 p-4 text-sm">
+          <div className="max-w-2xl">
+            <div className="font-medium">Stopped by the sending platform</div>
+            <p className="text-muted">
+              {stoppedReason(c.instantly_status)} Nothing goes out until you resume it.{" "}
+              {stoppedBoxes.length === 0
+                ? ""
+                : stoppedOk === 0
+                  ? "None of its mailboxes can send right now, so check them first."
+                  : stoppedOk === stoppedBoxes.length
+                    ? `${stoppedOk === 1 ? "Its mailbox" : `All ${stoppedOk} of its mailboxes`} can send now.`
+                    : `${stoppedOk} of its ${stoppedBoxes.length} mailboxes can send now.`}
+            </p>
+          </div>
+          <Link href={`/clients/${clientId}/mailboxes`} className="text-xs underline">Mailboxes</Link>
         </div>
       )}
       {waiting && (
