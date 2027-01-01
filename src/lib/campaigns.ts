@@ -1,5 +1,6 @@
 import "server-only";
-import { get, run, logActivity } from "./db";
+import { all, get, run, tx, logActivity } from "./db";
+import { FILTER_BLOCKED } from "./leads";
 import { requireClient } from "./clients";
 import { instantly, InstantlyError, type CampaignSchedule } from "./instantly";
 import { campaignState } from "./connection";
@@ -306,7 +307,7 @@ export async function stopWaiting(id: number) {
 export async function archiveCampaign(id: number) {
   const c = await requireCampaign(id);
   if (isNexus(c)) throw new Error(NEXUS_NOTICE);
-  if (!["draft", "completed"].includes(c.status) || c.start_at) throw new Error("Only a campaign that's finished or not started can be archived. Pause or cancel its schedule first.");
+  if (!["draft", "completed", "paused"].includes(c.status) || c.start_at) throw new Error("Only a campaign that's finished, paused or not started can be archived. Pause it or cancel its schedule first.");
   // Put away, so it mustn't start by itself when a resting mailbox comes back.
   await run("UPDATE campaigns SET archived_at = ?, waiting_mailbox_at = NULL WHERE id = ?", new Date().toISOString(), id);
   await logActivity(c.client_id, "campaign", `Archived "${c.name}"`);
@@ -340,6 +341,65 @@ export async function deleteEmptyCampaign(id: number) {
   }
   await run("DELETE FROM campaigns WHERE id = ?", id);
   await logActivity(c.client_id, "campaign", `Deleted the empty campaign "${c.name}"`);
+}
+
+/**
+ * Delete an archived campaign and everything in it: contacts, emails, replies and figures, here and in Instantly. What
+ * must outlive it is kept first: anyone who replied, bounced or unsubscribed in it goes on the client's do-not-contact
+ * list (suppressed_contacts), so no later campaign emails them. Archiving comes first, so this is always a second step.
+ */
+export async function deleteCampaignForGood(id: number) {
+  const c = await requireCampaign(id);
+  if (isNexus(c) || !c.managed) throw new Error("This campaign is managed elsewhere, so it can't be deleted here.");
+  if (!c.archived_at) throw new Error("Archive the campaign first. An archived campaign can then be deleted for good.");
+  if (c.instantly_campaign_id) {
+    const client = await requireClient(c.client_id);
+    try {
+      await instantly(client.instantly_api_key!).deleteCampaign(c.instantly_campaign_id);
+    } catch (e) {
+      if (!(e instanceof InstantlyError && e.status === 404)) throw e; // already gone there
+    }
+  }
+  const counts = await tx(async () => {
+    const kept = await all<{ email: string }>(
+      `INSERT INTO suppressed_contacts (client_id, email, reason)
+       SELECT l.client_id, l.email, CASE WHEN COALESCE(l.instantly_status, 0) = -2 THEN 'unsubscribed'
+                                         WHEN COALESCE(l.instantly_status, 0) = -1 THEN 'bounced' ELSE 'replied' END
+       FROM leads l
+       WHERE l.campaign_id = ? AND (COALESCE(l.instantly_status, 0) = -2 OR (COALESCE(l.instantly_status, 0) = -1 AND NOT ${FILTER_BLOCKED("l")})
+         OR EXISTS (SELECT 1 FROM emails e WHERE e.campaign_id = l.campaign_id AND e.lead_email = l.email AND e.direction = 'in'
+                      AND e.interest IS DISTINCT FROM 'ooo'))
+       ON CONFLICT (client_id, email) DO NOTHING RETURNING email`,
+      id,
+    );
+    const emails = await all<{ id: string }>(
+      "DELETE FROM emails WHERE campaign_id = ? OR lead_id IN (SELECT id FROM leads WHERE campaign_id = ?) RETURNING id", id, id,
+    );
+    const leads = await all<{ id: number }>("DELETE FROM leads WHERE campaign_id = ? RETURNING id", id);
+    await run("DELETE FROM campaigns WHERE id = ?", id);
+    return { kept: kept.length, emails: emails.length, leads: leads.length };
+  });
+  await logActivity(
+    c.client_id, "campaign",
+    `Deleted "${c.name}" for good, with its ${counts.leads} contacts and ${counts.emails} emails.` +
+      (counts.kept ? ` ${counts.kept} who replied, bounced or unsubscribed in it ${counts.kept === 1 ? "stays" : "stay"} blocked from later campaigns.` : ""),
+  );
+}
+
+/** A new name, here and in Instantly (the sync reads names from there, so it has to change in both). */
+export async function renameCampaign(id: number, name: string) {
+  const c = await requireCampaign(id);
+  if (isNexus(c)) throw new Error(NEXUS_NOTICE);
+  if (!c.managed) throw new Error("This campaign was set up outside the console, so it is renamed there.");
+  const next = name.trim().replace(/\s+/g, " ").slice(0, 120);
+  if (!next) throw new Error("Give the campaign a name.");
+  if (next === c.name) return;
+  if (c.instantly_campaign_id) {
+    const client = await requireClient(c.client_id);
+    await instantly(client.instantly_api_key!).patchCampaign(c.instantly_campaign_id, { name: next });
+  }
+  await run("UPDATE campaigns SET name = ? WHERE id = ?", next, id);
+  await logActivity(c.client_id, "campaign", `Renamed "${c.name}" to "${next}"`);
 }
 
 /** What's still missing from steps before they can be written or sent (held steps may be unfinished until released). */

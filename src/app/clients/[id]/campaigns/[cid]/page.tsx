@@ -182,7 +182,7 @@ export default async function CampaignSendingPage({ params, searchParams }: Page
               </p>
             </div>
             <div className="card flex flex-col gap-3 p-5">
-              <h4 className="text-sm font-medium">Sends and replies per day</h4>
+              <h4 className="text-sm font-medium">Sends and replies per {chart.length > 120 ? "week" : "day"}</h4>
               <TrendChart days={chart} />
               {days.length > 0 && (
                 <details className="text-xs">

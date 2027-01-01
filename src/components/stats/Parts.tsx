@@ -31,7 +31,7 @@ function Delta({ now, prev, isRate, goodWhenUp = true }: { now: number; prev: nu
   );
 }
 
-export function HeadlineTiles({ now, before, compact = false }: { now: Headline; before: Headline; compact?: boolean }) {
+export function HeadlineTiles({ now, before, compact = false, compare = true }: { now: Headline; before: Headline; compact?: boolean; compare?: boolean }) {
   const tiles: Tile[] = [
     { label: "Leads contacted", value: now.contacted, prev: before.contacted },
     { label: "Emails sent", value: now.sent, prev: before.sent, sub: "all steps" },
@@ -58,14 +58,16 @@ export function HeadlineTiles({ now, before, compact = false }: { now: Headline;
     tiles.push({ label: "Unsubscribes", value: now.unsubscribed, prev: before.unsubscribed, goodWhenUp: false });
   }
   return (
-    <div className={`grid gap-3 ${compact ? "grid-cols-3" : "grid-cols-7"}`}>
+    <div className={`grid gap-3 ${compact ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 print:grid-cols-7"}`}>
       {tiles.map((t) => (
         <div key={t.label} className="card flex flex-col gap-0.5 p-3">
           <div className="text-xs text-muted">{t.label}</div>
           <div className="num text-2xl font-semibold text-ink">{t.isRate ? `${(t.value * 100).toFixed(1)}%` : t.value.toLocaleString("en-GB")}</div>
-          <div className="text-xs">
-            <Delta now={t.value} prev={t.prev} isRate={t.isRate} goodWhenUp={t.goodWhenUp} /> <span className="text-muted">vs previous period</span>
-          </div>
+          {compare && (
+            <div className="text-xs">
+              <Delta now={t.value} prev={t.prev} isRate={t.isRate} goodWhenUp={t.goodWhenUp} /> <span className="text-muted">vs previous period</span>
+            </div>
+          )}
           {t.sub && <div className="text-xs text-muted">{t.sub}</div>}
           {t.note && <div className="text-xs text-bad">⚠ {t.note}</div>}
         </div>
@@ -75,7 +77,7 @@ export function HeadlineTiles({ now, before, compact = false }: { now: Headline;
 }
 
 /** The client-facing headline: outcomes only, no deliverability internals. */
-export function ClientTiles({ now, before }: { now: Headline; before: Headline }) {
+export function ClientTiles({ now, before, compare = true }: { now: Headline; before: Headline; compare?: boolean }) {
   const tiles: Tile[] = [
     { label: "People contacted", value: now.contacted, prev: before.contacted },
     { label: "Emails sent", value: now.sent, prev: before.sent },
@@ -84,15 +86,17 @@ export function ClientTiles({ now, before }: { now: Headline; before: Headline }
     { label: "Meetings booked", value: now.meetings, prev: before.meetings },
   ];
   return (
-    <div className="grid grid-cols-5 gap-3">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 print:grid-cols-5">
       {tiles.map((t) => (
         <div key={t.label} className="card flex flex-col gap-0.5 p-3">
           <div className="text-xs text-muted">{t.label}</div>
           <div className="num text-2xl font-semibold text-ink">{t.value.toLocaleString("en-GB")}</div>
           {t.sub && <div className="text-xs text-muted">{t.sub}</div>}
-          <div className="text-xs">
-            <Delta now={t.value} prev={t.prev} /> <span className="text-muted">vs previous period</span>
-          </div>
+          {compare && (
+            <div className="text-xs">
+              <Delta now={t.value} prev={t.prev} /> <span className="text-muted">vs previous period</span>
+            </div>
+          )}
         </div>
       ))}
     </div>

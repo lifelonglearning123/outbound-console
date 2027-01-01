@@ -20,6 +20,23 @@ function niceMax(v: number) {
 }
 
 const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const fmtWeek = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit" });
+
+/** Over this many days the chart shows a week per bar: a year of daily bars would be hairlines. */
+const WEEKLY_OVER = 120;
+
+/** Days added up into weeks starting on Monday; each week carries its Monday's date. */
+function byWeek(days: Day[]): Day[] {
+  const weeks = new Map<string, Day>();
+  for (const d of days) {
+    const t = new Date(`${d.date}T12:00:00Z`);
+    t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7));
+    const key = t.toISOString().slice(0, 10);
+    const w = weeks.get(key) ?? { date: key, sent: 0, replied: 0, positive: 0 };
+    weeks.set(key, { date: key, sent: w.sent + d.sent, replied: w.replied + d.replied, positive: w.positive + d.positive });
+  }
+  return [...weeks.values()];
+}
 
 function Panel({
   title,
@@ -28,10 +45,12 @@ function Panel({
   series,
   hover,
   setHover,
+  fmt,
 }: {
   title: string;
   days: Day[];
   height: number;
+  fmt: (d: string) => string;
   series: { key: "sent" | "positive" | "other"; label: string; color: string }[];
   hover: number | null;
   setHover: (i: number | null) => void;
@@ -111,7 +130,7 @@ function Panel({
               })}
               {i % labelEvery === 0 && (
                 <text x={x + barW / 2} y={height - 6} textAnchor="middle" className="fill-muted" fontSize={12}>
-                  {fmtDay(d.date)}
+                  {fmt(d.date)}
                 </text>
               )}
             </g>
@@ -122,25 +141,30 @@ function Panel({
   );
 }
 
-export function TrendChart({ days }: { days: Day[] }) {
+export function TrendChart({ days: everyDay }: { days: Day[] }) {
   const [hover, setHover] = useState<number | null>(null);
+  const weekly = everyDay.length > WEEKLY_OVER;
+  const days = weekly ? byWeek(everyDay) : everyDay;
+  const unit = weekly ? "week" : "day";
+  const fmt = weekly ? fmtWeek : fmtDay;
   const d = hover !== null ? days[hover] : null;
   return (
     <div className="relative flex flex-col gap-3">
       <div className="h-5 text-xs text-muted print:hidden">
         {d ? (
           <span>
-            <span className="font-medium text-ink">{fmtDay(d.date)}</span> · <span className="num text-ink">{d.sent}</span> sent ·{" "}
+            <span className="font-medium text-ink">{weekly ? `Week of ${fmt(d.date)}` : fmt(d.date)}</span> · <span className="num text-ink">{d.sent}</span> sent ·{" "}
             <span className="num text-ink">{d.replied}</span> replies, of which <span className="num text-ink">{d.positive}</span> interested
           </span>
         ) : (
-          "Point at or tap a day to see its figures"
+          `Point at or tap a ${unit} to see its figures`
         )}
       </div>
-      <Panel title="Emails sent per day" days={days} height={120} series={[{ key: "sent", label: "Sent", color: BLUE }]} hover={hover} setHover={setHover} />
+      <Panel title={`Emails sent per ${unit}`} days={days} height={120} series={[{ key: "sent", label: "Sent", color: BLUE }]} hover={hover} setHover={setHover} fmt={fmt} />
       {days.some((x) => x.replied > 0) ? (
       <Panel
-        title="Replies per day"
+        title={`Replies per ${unit}`}
+        fmt={fmt}
         days={days}
         height={100}
         series={[
@@ -157,11 +181,11 @@ export function TrendChart({ days }: { days: Day[] }) {
         <summary className="cursor-pointer text-muted">Show as a table</summary>
         <table className="mt-2 w-full">
           <thead className="text-left text-muted">
-            <tr><th className="py-1 font-medium">Day</th><th className="font-medium">Sent</th><th className="font-medium">Replies</th><th className="font-medium">Interested</th></tr>
+            <tr><th className="py-1 font-medium">{weekly ? "Week of" : "Day"}</th><th className="font-medium">Sent</th><th className="font-medium">Replies</th><th className="font-medium">Interested</th></tr>
           </thead>
           <tbody>
             {days.filter((x) => x.sent || x.replied).map((x) => (
-              <tr key={x.date} className="border-t border-line"><td className="py-1">{fmtDay(x.date)}</td><td className="num">{x.sent}</td><td className="num">{x.replied}</td><td className="num">{x.positive}</td></tr>
+              <tr key={x.date} className="border-t border-line"><td className="py-1">{fmt(x.date)}</td><td className="num">{x.sent}</td><td className="num">{x.replied}</td><td className="num">{x.positive}</td></tr>
             ))}
           </tbody>
         </table>

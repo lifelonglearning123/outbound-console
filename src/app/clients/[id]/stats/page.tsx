@@ -55,14 +55,19 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/cl
     return `/clients/${clientId}/stats?${q}`;
   };
   const chip = (active: boolean) => `rounded-md px-2.5 py-1 text-sm ${active ? "bg-ink text-paper" : "border border-line bg-card"}`;
-  const fmtRange = (a: string, b: string) =>
-    `${new Date(`${a}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} – ${new Date(`${b}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+  // The year is said once a period leaves this year, which the longer ones do.
+  const fmtRange = (a: string, b: string) => {
+    const year = a.slice(0, 4) !== b.slice(0, 4) || b.slice(0, 4) !== new Date().toISOString().slice(0, 4);
+    const f = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) });
+    return `${f(a)} – ${f(b)}`;
+  };
+  const exportHref = `/clients/${clientId}/stats/export?range=${r.range.key}${campaignId ? `&campaign=${campaignId}` : ""}`;
 
   return (
     <div className="flex flex-col gap-5">
       <header>
         <h2 className="font-semibold">Stats</h2>
-        <p className="text-sm text-muted">How the sending is doing, with the previous period alongside.</p>
+        <p className="text-sm text-muted">{r.compare ? "How the sending is doing, with the previous period alongside." : "How the sending has done since the first email."}</p>
       </header>
       {/* Filters: one row above everything they affect */}
       <div className="flex flex-wrap items-center gap-1.5">
@@ -75,17 +80,19 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/cl
           <Link key={c.id} href={href({ campaign: c.id })} className={chip(campaignId === c.id)}>{c.name}</Link>
         ))}
         <span className="ml-auto flex items-center gap-3 text-xs text-muted">
-          {fmtRange(r.range.from, r.range.to)} vs {fmtRange(r.previousRange.from, r.previousRange.to)} · synced {ago(r.lastSync)}
+          {fmtRange(r.range.from, r.range.to)}{r.compare ? ` vs ${fmtRange(r.previousRange.from, r.previousRange.to)}` : ""} · synced {ago(r.lastSync)}
+          {/* A plain link: it is a file download, not a page. */}
+          <a href={exportHref} className="btn" download>Download CSV</a>
           <Link href={`/clients/${clientId}/report?range=${r.range.key}${campaignId ? `&campaign=${campaignId}` : ""}`} className="btn">
-            Client report
+            PDF report
           </Link>
         </span>
       </div>
 
-      <HeadlineTiles now={r.now} before={r.before} />
+      <HeadlineTiles now={r.now} before={r.before} compare={r.compare} />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_380px]">
-        <Section title="Sends and replies" note="Two panels on one timeline, so replies aren't dwarfed by sends.">
+        <Section title="Sends and replies" note={`Two panels on one timeline, so replies aren't dwarfed by sends.${r.daily.length > 120 ? " A long period shows a week per bar." : ""}`}>
           <TrendChart days={r.daily} />
         </Section>
         <div className="flex flex-col gap-5">
@@ -98,7 +105,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/cl
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Section title="Step performance">
           <StepPerformance steps={r.steps} />
         </Section>

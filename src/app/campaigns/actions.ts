@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { get, run, tx, logActivity } from "@/lib/db";
 import {
-  archiveCampaign, campaignStepProblems, deleteEmptyCampaign, hasOwnSubject, isNexus, restoreCampaign, liveSteps, NEXUS_NOTICE, pushedLeadCount, requireCampaign, sendFromResting,
+  archiveCampaign, campaignStepProblems, deleteCampaignForGood, deleteEmptyCampaign, renameCampaign, hasOwnSubject, isNexus, restoreCampaign, liveSteps, NEXUS_NOTICE, pushedLeadCount, requireCampaign, sendFromResting,
   setCampaignRunning, settleWaiting, stepEmailChanged, stopWaiting, syncCampaignToInstantly, toInstantlySchedule, type Step,
 } from "@/lib/campaigns";
 import { applyRelease, cancelRelease, prepareRelease, retryFailed } from "@/lib/hold";
@@ -77,6 +77,22 @@ export async function archive(id: number) {
 export async function restore(id: number) {
   await requireClientAccess(await clientOfCampaign(id));
   await restoreCampaign(id);
+  revalidatePath("/", "layout");
+}
+
+/** An archived campaign and everything in it, gone for good. Replies, bounces and unsubscribes in it stay blocked. */
+export async function deleteForGood(id: number) {
+  const clientId = await clientOfCampaign(id);
+  await requireClientAccess(clientId);
+  await deleteCampaignForGood(id);
+  // People it was holding are free for other campaigns now.
+  if (clientId !== undefined) after(() => sendWaiting(clientId));
+  revalidatePath("/", "layout");
+}
+
+export async function rename(id: number, form: FormData) {
+  await requireClientAccess(await clientOfCampaign(id));
+  await renameCampaign(id, String(form.get("name") ?? ""));
   revalidatePath("/", "layout");
 }
 

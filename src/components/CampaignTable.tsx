@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { archive, deleteEmpty, pauseAndRelease, pauseCampaign, restore, resumeCampaign } from "@/app/campaigns/actions";
+import { archive, deleteEmpty, deleteForGood, pauseAndRelease, pauseCampaign, restore, resumeCampaign } from "@/app/campaigns/actions";
 import { PauseButton } from "@/components/PauseButton";
 import { sendNotice } from "@/lib/sendNotice";
 import { ago } from "@/lib/format";
@@ -105,7 +105,7 @@ export function CampaignTable({ clientId, campaigns }: { clientId: number; campa
                 const waiting = !!c.waiting_mailbox_at && c.status !== "active";
                 const ours = c.managed === 1 && c.source !== "nexus";
                 const empty = ours && c.status === "draft" && Number(c.contacts) === 0 && !scheduled;
-                const canArchive = ours && !empty && !scheduled && !waiting && (c.status === "draft" || c.status === "completed");
+                const canArchive = ours && !empty && !scheduled && !waiting && (c.status === "draft" || c.status === "completed" || c.status === "paused");
                 return (
                   <tr key={c.id} className="border-t border-line">
                     <td className="px-4 py-3">
@@ -158,7 +158,19 @@ export function CampaignTable({ clientId, campaigns }: { clientId: number; campa
             {archived.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
                 <Link href={`${base}/${c.id}`} className="hover:underline">{c.name}</Link>
-                <form action={restore.bind(null, c.id)}><SubmitButton className="btn-quiet" pendingLabel="Restoring…">Restore</SubmitButton></form>
+                <div className="flex items-center gap-4">
+                  {c.managed === 1 && c.source !== "nexus" && (
+                    <form action={deleteForGood.bind(null, c.id)}>
+                      <ConfirmButton
+                        className="btn-quiet"
+                        message={`Delete "${c.name}" for good? Its contacts, emails and replies leave the console and the sending platform, and its numbers leave the stats. Anyone who replied, bounced or unsubscribed in it stays blocked. This can't be undone.`}
+                      >
+                        Delete for good
+                      </ConfirmButton>
+                    </form>
+                  )}
+                  <form action={restore.bind(null, c.id)}><SubmitButton className="btn-quiet" pendingLabel="Restoring…">Restore</SubmitButton></form>
+                </div>
               </li>
             ))}
           </ul>

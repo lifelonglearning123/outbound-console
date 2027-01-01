@@ -67,11 +67,11 @@ export default async function ClientReportPage({ params, searchParams }: PagePro
         <h1 className="text-3xl font-semibold tracking-tight">{client.name}</h1>
         <p className="text-sm text-muted">
           {fmt(r.range.from)} – {fmt(r.range.to)}
-          {campaign ? ` · ${campaign.name}` : " · all campaigns"} · compared with the {r.range.days} days before
+          {campaign ? ` · ${campaign.name}` : " · all campaigns"}{r.compare ? ` · compared with the ${r.range.days} days before` : " · everything since the first email"}
         </p>
       </header>
 
-      <ClientTiles now={r.now} before={r.before} />
+      <ClientTiles now={r.now} before={r.before} compare={r.compare} />
 
       <section className="card flex flex-col gap-3 p-5 print:break-inside-avoid">
         <h2 className="font-semibold">From first email to meeting</h2>
@@ -83,7 +83,7 @@ export default async function ClientReportPage({ params, searchParams }: PagePro
         <TrendChart days={r.daily} />
       </section>
 
-      <div className="grid grid-cols-2 gap-5 print:break-inside-avoid">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 print:grid-cols-2 print:break-inside-avoid">
         <section className="card flex flex-col gap-3 p-5">
           <h2 className="font-semibold">How each email performed</h2>
           <StepPerformance steps={r.steps} />

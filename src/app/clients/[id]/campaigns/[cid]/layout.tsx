@@ -7,7 +7,8 @@ import { approvedBreakdown } from "@/lib/push";
 import { campaignProgress } from "@/lib/progress";
 import { sendingLine } from "@/lib/sendingLine";
 import { stoppedReason } from "@/lib/sendNotice";
-import { dontWait, pauseAndRelease, pauseCampaign, restore, resumeCampaign, sendAnyway } from "@/app/campaigns/actions";
+import { dontWait, pauseAndRelease, pauseCampaign, rename, restore, resumeCampaign, sendAnyway } from "@/app/campaigns/actions";
+import { CampaignTitle } from "@/components/CampaignTitle";
 import { PauseButton } from "@/components/PauseButton";
 import { unsentCount } from "@/lib/takeOut";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -102,7 +103,7 @@ export default async function CampaignLayout({ children, params }: LayoutProps<"
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Link href={`/clients/${clientId}/campaigns`} className="text-sm text-muted hover:underline">Campaigns</Link>
             <span className="text-muted">/</span>
-            <h2 className="text-xl font-semibold">{c.name}</h2>
+            <CampaignTitle name={c.name} rename={c.managed === 1 && !nexus && !c.archived_at ? rename.bind(null, c.id) : undefined} />
             <StatusPill status={c.archived_at ? "archived" : waiting ? "waiting" : c.start_at && c.status === "draft" ? "scheduled" : c.status} />
             {!c.managed && <span className="text-xs text-muted">set up outside the console, so its email is managed there</span>}
             {nexus && <span className="text-xs text-muted">run from Nexus</span>}
